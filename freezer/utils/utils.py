@@ -469,6 +469,27 @@ def exclude_path(path, exclude):
     return False
 
 
+def format_template(template=None, **kwargs):
+    """Format a template string with provided keyword arguments.
+
+    If template is None or empty, returns an empty string.
+    If formatting fails, returns the template as-is.
+    """
+    if not template:
+        return ''
+
+    clean_kwargs = {
+        k: (v if v is not None else '')
+        for k, v in kwargs.items()
+    }
+    try:
+        return template.format(**clean_kwargs)
+    except (KeyError, ValueError, IndexError) as e:
+        LOG.warning("Failed to format template '{0}': {1}. "
+                    "Returning template as-is.".format(template, e))
+        return template
+
+
 class Namespace(dict):
     """A dict subclass that exposes its items as attributes.
 
