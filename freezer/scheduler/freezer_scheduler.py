@@ -27,6 +27,7 @@ from freezerclient import utils as client_utils
 from oslo_config import cfg
 from oslo_log import log
 
+from freezer.common import constants
 from freezer.scheduler import arguments
 from freezer.scheduler import coordination as scheduler_coordination
 from freezer.scheduler import scheduler_job
@@ -227,7 +228,7 @@ class FreezerScheduler(object):
     def process_agent_result(self, result_doc, project_id=None,
                              user_credentials=None):
         """Process execution result payload returned by freezer-agent."""
-        deleted_ids = result_doc.get('deleted_freezer_backup_ids', [])
+        deleted_ids = result_doc.get(constants.DELETED_BACKUP_IDS, [])
         for del_id in deleted_ids:
             self.delete_backup_record(del_id,
                                       user_credentials=user_credentials)

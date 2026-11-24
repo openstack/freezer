@@ -26,6 +26,7 @@ from oslo_log import log
 from oslo_utils import importutils
 
 from freezer.common import client_manager
+from freezer.common import constants
 from freezer.openstack import admin
 from freezer.openstack import backup
 from freezer.openstack import restore
@@ -487,7 +488,7 @@ class BackupJob(Job):
             # TODO(noonedeadpunk): Periodically poll/wait for Cinder backup
             # so we can verify the actual status before updating freezer-api
             # records to 'available', rather than assuming immediate success.
-            self.conf.status = 'available'
+            self.conf.status = constants.BackupStatus.AVAILABLE
             return 0
         elif backup_media == 'cinder':
             backup_os = backup.BackupOs(self.conf.client_manager,
@@ -515,7 +516,7 @@ class BackupJob(Job):
             if freezer_backup_id:
                 # The record freezer-scheduler created before the backup
                 # says it is being created.
-                self.conf.status = 'available'
+                self.conf.status = constants.BackupStatus.AVAILABLE
 
         elif backup_media == 'cinderbrick':
             LOG.info('Executing cinder volume backup using os-brick. '
@@ -796,7 +797,7 @@ class AdminJob(Job):
                     self.conf.cindernative_vol_id,
                     self.conf.fullbackup_rotation,
                     freezer_only=freezer_only)
-            return {'deleted_freezer_backup_ids': deleted_ids}
+            return {constants.DELETED_BACKUP_IDS: deleted_ids}
         timestamp = self.remove_timestamp
 
         if self.conf.backup_media == 'cinder':
@@ -814,7 +815,7 @@ class AdminJob(Job):
                 )
                 deleted_ids.update(self.remove_backup_dirs(old_backups,
                                                            cinder_vol_id))
-            return {'deleted_freezer_backup_ids': list(deleted_ids)}
+            return {constants.DELETED_BACKUP_IDS: list(deleted_ids)}
         hostname_backup_name_set = set()
 
         if self.conf.backup_media == 'nova':
