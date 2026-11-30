@@ -21,7 +21,6 @@ import time
 
 from oslo_config import cfg
 from oslo_log import log
-from oslo_service import loopingcall
 from oslo_utils import timeutils
 
 CONF = cfg.CONF
@@ -64,21 +63,21 @@ class AdminOs(object):
         LOG.info("preparing to delete backup %s", backup_id)
         cinder_client.delete_backup(backup_id)
 
-        start_time = int(time.time())
+        start_time = time.monotonic()
+        timeout = 120
 
-        def wait_del_backup():
-            timeout = 120
+        while True:
             del_backup = list(cinder_client.backups(id=backup_id))
             if len(del_backup) == 0:
                 LOG.info("Delete backup %s complete" % backup_id)
-                raise loopingcall.LoopingCallDone()
+                break
 
             status = del_backup[0].status
             if status in ['error', 'error_deleting']:
                 raise Exception("Delete backup %s failed, "
                                 "the status of backup is %s."
                                 % (backup_id, status))
-            if (status == 'deleting') and (int(time.time()) -
+            if (status == 'deleting') and (time.monotonic() -
                                            start_time > timeout):
                 LOG.error("Delete backup %s failed, In a state of "
                           "deleting over 120s", backup_id)
@@ -86,8 +85,7 @@ class AdminOs(object):
                     "Delete backup %s failed due to timeout over 120s, "
                     "the status of backup is %s."
                     % (backup_id, status))
-        timer = loopingcall.FixedIntervalLoopingCall(wait_del_backup)
-        timer.start(interval=0.5).wait()
+            time.sleep(0.5)
 
         return freezer_backup_id
 

@@ -221,3 +221,47 @@ class TestAdmin(commons.FreezerBaseTestCase):
         # Whole chain should be preserved, nothing deleted
         self.assertEqual([], res)
         self.admin_os._delete_single_backup.assert_not_called()
+
+    def test_delete_single_backup_polls_until_gone(self):
+        cinder_backup = commons.FakeIdObject('cinder_200')
+        cinder_backup.metadata = {'created_by': 'freezer',
+                                  'freezer_backup_id': 'freezer_200'}
+        deleting_backup = commons.FakeIdObject('cinder_200')
+        deleting_backup.status = 'deleting'
+
+        self.admin_os.cinder_client.get_backup = commons.mock.Mock(
+            return_value=cinder_backup)
+        self.admin_os.cinder_client.delete_backup = commons.mock.Mock()
+        self.admin_os.cinder_client.backups = commons.mock.Mock(
+            side_effect=[[deleting_backup], [deleting_backup], []])
+
+        with commons.mock.patch('freezer.openstack.admin.time.monotonic',
+                                side_effect=[1000.0, 1000.5, 1001.0]), \
+                commons.mock.patch('freezer.openstack.admin.time.sleep') \
+                as mock_sleep:
+            fid = self.admin_os._delete_single_backup('cinder_200')
+
+        self.assertEqual('freezer_200', fid)
+        self.assertEqual(2, mock_sleep.call_count)
+        mock_sleep.assert_called_with(0.5)
+
+    def test_delete_single_backup_timeout(self):
+        deleting_backup = commons.FakeIdObject('cinder_201')
+        deleting_backup.status = 'deleting'
+
+        self.admin_os.cinder_client.get_backup = commons.mock.Mock(
+            return_value=deleting_backup)
+        self.admin_os.cinder_client.delete_backup = commons.mock.Mock()
+        self.admin_os.cinder_client.backups = commons.mock.Mock(
+            return_value=[deleting_backup])
+
+        with commons.mock.patch('freezer.openstack.admin.time.monotonic',
+                                side_effect=[1000.0, 1121.0]):
+            try:
+                self.admin_os._delete_single_backup('cinder_201')
+                self.fail('Expected timeout exception')
+            except Exception as err:
+                self.assertEqual(
+                    'Delete backup cinder_201 failed due to timeout over '
+                    '120s, the status of backup is deleting.',
+                    str(err))
