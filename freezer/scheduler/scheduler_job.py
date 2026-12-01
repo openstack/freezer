@@ -23,6 +23,7 @@ import time
 import typing
 
 from apscheduler.jobstores.base import JobLookupError
+from freezer.common import constants
 from freezer.scheduler import arguments
 from freezer.utils import utils
 from oslo_config import cfg
@@ -445,7 +446,7 @@ class Job(object):
             if not freezer_action.get('backup_id'):
                 vol_id_key = '{0}_vol_id'.format(action_mode)
                 initial_doc = {
-                    'status': 'creating',
+                    'status': constants.BackupStatus.CREATING,
                     'mode': action_mode,
                     'action': 'backup',
                     'backup_media': action_mode,
