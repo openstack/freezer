@@ -275,3 +275,33 @@ class TestReSizeStream(commons.FreezerBaseTestCase):
         )
         read_result = resize_stream.read(chunk_size)
         self.assertEqual(stream_data[:chunk_size], read_result)
+
+
+class TestFormatTemplate(commons.FreezerBaseTestCase):
+
+    def test_format_template_with_kwargs(self):
+        res = utils.format_template(
+            template='freezer_{mode}_{resource_id}',
+            mode='cindernative',
+            resource_id='vol_123'
+        )
+        self.assertEqual('freezer_cindernative_vol_123', res)
+
+    def test_format_template_none_values_converted_to_empty(self):
+        res = utils.format_template(
+            template='container_{project_id}_{volume_id}',
+            project_id='proj_1',
+            volume_id=None
+        )
+        self.assertEqual('container_proj_1_', res)
+
+    def test_format_template_invalid_template_returns_as_is(self):
+        res = utils.format_template(
+            template='invalid_{unclosed_brace',
+            mode='cindernative'
+        )
+        self.assertEqual('invalid_{unclosed_brace', res)
+
+    def test_format_template_empty_or_none_template(self):
+        self.assertEqual('', utils.format_template(template=None))
+        self.assertEqual('', utils.format_template(template=''))

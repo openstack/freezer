@@ -23,6 +23,7 @@ import tempfile
 from unittest import mock
 from unittest.mock import patch
 
+from freezer.common import config
 from freezer import job as jobs
 from freezer.openstack import backup
 from freezer.storage import local
@@ -334,7 +335,7 @@ class TestBackupJob(TestJob):
         backup_opt.__version__ = '1.0.0'
         backup_opt.backup_media = 'cindernative'
         backup_opt.cindernative_vol_id = 'test_volume_id'
-        backup_opt.backup_name = None
+        backup_opt.backup_name = config.DEFAULT_PARAMS['backup_name']
         backup_opt.incremental = False
         backup_opt.max_level = None
         backup_opt.always_level = None

@@ -82,9 +82,6 @@ class Job(metaclass=abc.ABCMeta):
 
     def get_backup_name(self):
         template = getattr(self.conf, 'backup_name', None)
-        if not template:
-            template = "freezer_{mode}_{resource_id}"
-
         mode = getattr(self.conf, 'mode', '')
         if mode in ('cindernative', 'cinder'):
             resource_id = (getattr(self.conf, 'cindernative_vol_id', None) or
@@ -97,23 +94,26 @@ class Job(metaclass=abc.ABCMeta):
         else:
             resource_id = getattr(self.conf, 'hostname', '') or ''
 
-        try:
-            return template.format(
-                mode=mode,
-                backup_media=getattr(self.conf, 'backup_media', '') or '',
-                storage=getattr(self.conf, 'storage', '') or '',
-                container=getattr(self.conf, 'container', '') or '',
-                project_id=getattr(self.conf, 'project_id', '') or '',
-                resource_id=resource_id,
-            )
-        except (KeyError, ValueError, IndexError) as e:
-            LOG.warning("Failed to format backup name template '{0}': {1}. "
-                        "Returning template as-is.".format(template, e))
-            return template
+        return utils.format_template(
+            template=template,
+            mode=mode,
+            backup_media=getattr(self.conf, 'backup_media', ''),
+            storage=getattr(self.conf, 'storage', ''),
+            container=getattr(self.conf, 'container', ''),
+            project_id=getattr(self.conf, 'project_id', ''),
+            resource_id=resource_id,
+        )
 
     def get_container(self):
         if getattr(self.conf, 'mode', None) == 'cindernative':
-            return self.get_cindernative_container()
+            return utils.format_template(
+                template=getattr(
+                    self.conf, 'cindernative_backup_container', None
+                ),
+                project_id=getattr(self.conf, 'project_id', ''),
+                volume_id=getattr(self.conf, 'cindernative_vol_id', ''),
+                backup_name=self.backup_name,
+            )
         return getattr(self.conf, 'container', '')
 
     @abc.abstractmethod
@@ -138,20 +138,6 @@ class Job(metaclass=abc.ABCMeta):
                 and self.conf.backup_media == 'fs' \
                 and not self.backup_name:
             raise ValueError('A value for --backup-name is required')
-
-    def get_cindernative_container(self):
-        container_template = getattr(self.conf,
-                                     'cindernative_backup_container', '')
-        if not container_template:
-            return ''
-        try:
-            return container_template.format(
-                project_id=getattr(self.conf, 'project_id', ''),
-                volume_id=getattr(self.conf, 'cindernative_vol_id', ''),
-                backup_name=self.backup_name
-            )
-        except (KeyError, ValueError, IndexError):
-            return container_template
 
     @abc.abstractmethod
     def execute(self):
